@@ -112,6 +112,8 @@ void OpenTarget(const wchar_t* target) {
     if (target && *target) ShellExecuteW(nullptr, L"open", target, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+void RefreshWindowList();
+
 void HidePopovers() {
     HWND panels[] = {g_control, g_spotlight, g_launchpad, g_mission, g_notifications};
     for (HWND panel : panels) if (panel) ShowWindow(panel, SW_HIDE);
