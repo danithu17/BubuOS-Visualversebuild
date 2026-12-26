@@ -543,7 +543,7 @@ LRESULT CALLBACK FinderProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         return 0;
-    case WM_CLOSE: ShowWindow(hwnd, SW_HIDE); return 0;
+    case WM_CLOSE: SetSurfaceVisible(hwnd,false); return 0;
     case WM_DESTROY:
         g_finder = nullptr; g_finderList = nullptr; g_finderPathEdit = nullptr;
         return 0;
@@ -682,7 +682,7 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         const int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
         RECT rc{}; GetClientRect(hwnd, &rc);
         if (x > rc.right - 34 && y < 38 && state->type != Surface::MenuBar && state->type != Surface::Dock && state->type != Surface::Widget) {
-            ShowWindow(hwnd, SW_HIDE); return 0;
+            SetSurfaceVisible(hwnd,false); return 0;
         }
         if (state->type == Surface::Dock) {
             OpenApp(HitDock(rc, x, y));

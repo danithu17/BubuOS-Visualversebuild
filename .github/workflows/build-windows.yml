@@ -1,4 +1,4 @@
-name: Build VisualVerse Full Desktop (Windows)
+name: Build VisualVerse D3D11 Liquid Glass (Windows)
 
 on:
   push:
@@ -48,20 +48,31 @@ jobs:
           Copy-Item LICENSE dist/LICENSE-BubuOS-Shader.txt
           Copy-Item NOTICE.md dist/NOTICE-BubuOS.txt
           @"
-          VisualVerse Desktop Preview
+          VisualVerse 0.5 - D3D11 Liquid Glass Preview
 
-          Independent Windows shell prototype; not the original BubuOS app.
-          This package contains compiled upstream D3D11 shader bytecode.
-          The current shell still draws its UI with Win32/GDI; live desktop
-          capture and the Direct3D glass rendering surface are future work.
+          The VisualVerse shell now loads the upstream BubuOS HLSL vertex and
+          pixel shaders at runtime and draws translucent glass layers from a
+          DXGI Desktop Duplication capture of the primary monitor.
 
-          Quit: Ctrl+Alt+Shift+Q
+          Requirements: Windows 10 2004 or newer, a Direct3D 11 feature-level
+          11.0 graphics device, and the compiled glass_vs.cso/glass_ps.cso
+          files kept next to VisualVerse.exe.
+
+          The capture/render preview currently targets one primary monitor.
+          Windows taskbar and Explorer are not replaced.
+
+          Keyboard shortcuts:
+          Ctrl+Shift+Space : Spotlight
+          Ctrl+Alt+C       : Control Center
+          Ctrl+Alt+M       : Mission Control
+          Ctrl+Alt+N       : Notifications
+          Ctrl+Alt+Shift+Q : Quit VisualVerse
           "@ | Set-Content -Encoding UTF8 dist/README.txt
 
       - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
         with:
-          name: VisualVerse-HLSL-Ready-Windows-x64
+          name: VisualVerse-D3D11-LiquidGlass-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 14
