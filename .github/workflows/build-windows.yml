@@ -1,0 +1,42 @@
+name: Build GlassDesk (Windows)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake
+        run: cmake -S . -B build -A x64
+
+      - name: Build Release EXE
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect application
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build/Release/GlassDesk.exe dist/GlassDesk.exe
+          Copy-Item shader/glass.hlsl dist/glass.hlsl
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassDesk-Windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
