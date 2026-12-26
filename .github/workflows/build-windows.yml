@@ -26,47 +26,42 @@ jobs:
       - name: Build Release EXE
         run: cmake --build build --config Release --parallel
 
-      - name: Package VisualVerse
+      - name: Compile upstream BubuOS HLSL for Direct3D 11
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $fxc = Join-Path $env:WindowsSdkVerBinPath "x64/fxc.exe"
+          if (-not (Test-Path $fxc)) {
+            $fxc = (Get-Command fxc.exe -ErrorAction Stop).Source
+          }
+          & $fxc /nologo /T vs_5_0 /E VSMain /Fo dist/glass_vs.cso shader/glass.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "FXC failed to compile VSMain." }
+          & $fxc /nologo /T ps_5_0 /E PSMain /Fo dist/glass_ps.cso shader/glass.hlsl
+          if ($LASTEXITCODE -ne 0) { throw "FXC failed to compile PSMain." }
+
+      - name: Package VisualVerse
+        shell: pwsh
+        run: |
           Copy-Item build/Release/VisualVerse.exe dist/VisualVerse.exe
           Copy-Item shader/glass.hlsl dist/glass.hlsl
+          Copy-Item config/glass-presets.json dist/glass-presets.json
           Copy-Item LICENSE dist/LICENSE-BubuOS-Shader.txt
           Copy-Item NOTICE.md dist/NOTICE-BubuOS.txt
           @"
-          VisualVerse Desktop v0.3 Preview
+          VisualVerse Desktop Preview
 
-          This is an independent Windows companion shell prototype.
-          It is not the original BubuOS executable.
+          Independent Windows shell prototype; not the original BubuOS app.
+          This package contains compiled upstream D3D11 shader bytecode.
+          The current shell still draws its UI with Win32/GDI; live desktop
+          capture and the Direct3D glass rendering surface are future work.
 
-          Included surfaces:
-          - Light macOS-inspired menu bar and dock
-          - Clock/date/battery widget
-          - Control Center shortcuts to Windows Settings
-          - Spotlight-style app/path/web search
-          - Launchpad application grid
-          - Mission Control window switcher
-          - Notification Center panel
-          - Finder-style file browser
-
-          Shortcuts:
-          Ctrl+Shift+Space : Spotlight
-          Ctrl+Alt+C       : Control Center
-          Ctrl+Alt+M       : Mission Control
-          Ctrl+Alt+N       : Notification Center
-          Ctrl+Alt+Shift+Q : Quit VisualVerse
-
-          The app does not replace or disable Windows Explorer or the taskbar.
-          The public BubuOS HLSL shader is included for the next rendering phase;
-          this preview currently uses native Windows/GDI surfaces, not the
-          original real-time refraction renderer.
+          Quit: Ctrl+Alt+Shift+Q
           "@ | Set-Content -Encoding UTF8 dist/README.txt
 
       - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
         with:
-          name: VisualVerse-FullDesktop-Windows-x64
+          name: VisualVerse-HLSL-Ready-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 14
