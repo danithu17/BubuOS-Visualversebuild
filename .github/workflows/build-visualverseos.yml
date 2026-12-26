@@ -1,0 +1,56 @@
+name: Build VisualVerse OS Clean Start (Windows)
+
+on:
+  push:
+    branches: [visualverse-os-cleanstart]
+    paths:
+      - "VisualVerseOS/**"
+      - ".github/workflows/build-visualverseos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 11 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Publish self-contained Windows x64 app
+        shell: pwsh
+        run: |
+          dotnet --info
+          dotnet publish VisualVerseOS/VisualVerseOS.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --output publish `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true
+
+      - name: Package application
+        shell: pwsh
+        run: |
+          @"
+          VisualVerse OS - clean-start desktop shell
+
+          Independent Windows desktop experience prototype.
+          It is not macOS and does not replace Windows Explorer.
+
+          Exit with Ctrl+Alt+Shift+Q or Alt+F4.
+          "@ | Set-Content -Encoding UTF8 publish/README.txt
+
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: VisualVerseOS-CleanStart-Windows-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>VisualVerseOS</AssemblyName>
+    <RootNamespace>VisualVerseOS</RootNamespace>
+    <Version>0.1.0</Version>
+    <Description>An independent macOS-inspired Windows desktop shell.</Description>
+  </PropertyGroup>
+</Project>
