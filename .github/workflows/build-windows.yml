@@ -1,4 +1,4 @@
-name: Build VisualVerse (Windows)
+name: Build VisualVerse Full Desktop (Windows)
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
       - name: Build Release EXE
         run: cmake --build build --config Release --parallel
 
-      - name: Collect application
+      - name: Package VisualVerse
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
@@ -35,22 +35,38 @@ jobs:
           Copy-Item LICENSE dist/LICENSE-BubuOS-Shader.txt
           Copy-Item NOTICE.md dist/NOTICE-BubuOS.txt
           @"
-          VisualVerse Desktop Preview
+          VisualVerse Desktop v0.3 Preview
 
-          This is an early native Windows shell prototype created for the
-          BubuOS-Visualversebuild fork. It is not the original BubuOS app.
-          It currently provides a menu bar, dock, clock/date widget,
-          Control Center shortcuts, Spotlight-style web/app search, and
-          an application launcher. The full BubuOS HLSL renderer and
-          advanced desktop replacement features are planned for later phases.
+          This is an independent Windows companion shell prototype.
+          It is not the original BubuOS executable.
 
-          Press Escape to close open panels. Close VisualVerse from Task Manager.
+          Included surfaces:
+          - Light macOS-inspired menu bar and dock
+          - Clock/date/battery widget
+          - Control Center shortcuts to Windows Settings
+          - Spotlight-style app/path/web search
+          - Launchpad application grid
+          - Mission Control window switcher
+          - Notification Center panel
+          - Finder-style file browser
+
+          Shortcuts:
+          Ctrl+Shift+Space : Spotlight
+          Ctrl+Alt+C       : Control Center
+          Ctrl+Alt+M       : Mission Control
+          Ctrl+Alt+N       : Notification Center
+          Ctrl+Alt+Shift+Q : Quit VisualVerse
+
+          The app does not replace or disable Windows Explorer or the taskbar.
+          The public BubuOS HLSL shader is included for the next rendering phase;
+          this preview currently uses native Windows/GDI surfaces, not the
+          original real-time refraction renderer.
           "@ | Set-Content -Encoding UTF8 dist/README.txt
 
-      - name: Upload Windows build
+      - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
         with:
-          name: VisualVerse-Windows-x64
+          name: VisualVerse-FullDesktop-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 14
