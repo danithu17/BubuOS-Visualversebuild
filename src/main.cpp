@@ -343,13 +343,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         480, 22, 110, 34, g_spotlight, reinterpret_cast<HMENU>(102), instance, nullptr);
     ShowWindow(g_spotlight, SW_HIDE);
 
+    // Global emergency quit shortcut; the app does not replace Windows Explorer.
+    RegisterHotKey(nullptr, 1, MOD_CONTROL | MOD_ALT | MOD_SHIFT, 'Q');
+
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == WM_HOTKEY && msg.wParam == 1) { PostQuitMessage(0); continue; }
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) { HidePanels(); continue; }
         if (msg.message == WM_COMMAND && LOWORD(msg.wParam) == 102) { SearchFor(ReadSearchText()); continue; }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    UnregisterHotKey(nullptr, 1);
     if (g_font) DeleteObject(g_font);
     if (g_smallFont) DeleteObject(g_smallFont);
     if (g_titleFont) DeleteObject(g_titleFont);
