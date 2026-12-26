@@ -1,4 +1,4 @@
-name: Build GlassDesk (Windows)
+name: Build VisualVerse (Windows)
 
 on:
   push:
@@ -30,13 +30,27 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item build/Release/GlassDesk.exe dist/GlassDesk.exe
+          Copy-Item build/Release/VisualVerse.exe dist/VisualVerse.exe
           Copy-Item shader/glass.hlsl dist/glass.hlsl
+          Copy-Item LICENSE dist/LICENSE-BubuOS-Shader.txt
+          Copy-Item NOTICE.md dist/NOTICE-BubuOS.txt
+          @"
+          VisualVerse Desktop Preview
+
+          This is an early native Windows shell prototype created for the
+          BubuOS-Visualversebuild fork. It is not the original BubuOS app.
+          It currently provides a menu bar, dock, clock/date widget,
+          Control Center shortcuts, Spotlight-style web/app search, and
+          an application launcher. The full BubuOS HLSL renderer and
+          advanced desktop replacement features are planned for later phases.
+
+          Press Escape to close open panels. Close VisualVerse from Task Manager.
+          "@ | Set-Content -Encoding UTF8 dist/README.txt
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: GlassDesk-Windows-x64
+          name: VisualVerse-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 14
