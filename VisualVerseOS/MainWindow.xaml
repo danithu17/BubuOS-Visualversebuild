@@ -156,13 +156,13 @@
                         <Button Content="×" FontSize="19" Padding="5,0" DockPanel.Dock="Right" Background="Transparent" BorderThickness="0" Foreground="#52627B" Click="ClosePanels_Click"/>
                     </DockPanel>
                     <UniformGrid Columns="2">
-                        <Button Style="{StaticResource PanelButton}" Margin="3" Click="NetworkSettings_Click"><StackPanel><TextBlock Text="◉" FontSize="21" Foreground="#4289D8"/><TextBlock Text="Wi-Fi & Network" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Windows settings" FontSize="11" Foreground="#728099"/></StackPanel></Button>
+                        <Button Style="{StaticResource PanelButton}" Margin="3" Click="NetworkSettings_Click"><StackPanel><TextBlock Text="◉" FontSize="21" Foreground="#4289D8"/><TextBlock Text="Wi-Fi &amp; Network" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Windows settings" FontSize="11" Foreground="#728099"/></StackPanel></Button>
                         <Button Style="{StaticResource PanelButton}" Margin="3" Click="BluetoothSettings_Click"><StackPanel><TextBlock Text="ᛒ" FontSize="21" Foreground="#657DD2"/><TextBlock Text="Bluetooth" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Wireless devices" FontSize="11" Foreground="#728099"/></StackPanel></Button>
-                        <Button Style="{StaticResource PanelButton}" Margin="3" Click="DisplaySettings_Click"><StackPanel><TextBlock Text="▣" FontSize="21" Foreground="#5498CD"/><TextBlock Text="Display" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Brightness & scale" FontSize="11" Foreground="#728099"/></StackPanel></Button>
-                        <Button Style="{StaticResource PanelButton}" Margin="3" Click="SoundSettings_Click"><StackPanel><TextBlock Text="◖))" FontSize="21" Foreground="#8C79C5"/><TextBlock Text="Sound" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Volume & output" FontSize="11" Foreground="#728099"/></StackPanel></Button>
+                        <Button Style="{StaticResource PanelButton}" Margin="3" Click="DisplaySettings_Click"><StackPanel><TextBlock Text="▣" FontSize="21" Foreground="#5498CD"/><TextBlock Text="Display" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Brightness &amp; scale" FontSize="11" Foreground="#728099"/></StackPanel></Button>
+                        <Button Style="{StaticResource PanelButton}" Margin="3" Click="SoundSettings_Click"><StackPanel><TextBlock Text="◖))" FontSize="21" Foreground="#8C79C5"/><TextBlock Text="Sound" Foreground="#24334D" FontWeight="SemiBold" Margin="0,5,0,0"/><TextBlock Text="Volume &amp; output" FontSize="11" Foreground="#728099"/></StackPanel></Button>
                     </UniformGrid>
                     <Button Style="{StaticResource PanelButton}" Margin="3,8,3,0" Click="Personalization_Click">
-                        <StackPanel Orientation="Horizontal"><TextBlock Text="◐" FontSize="18" Margin="0,0,10,0"/><TextBlock Text="Wallpaper & Appearance" VerticalAlignment="Center"/></StackPanel>
+                        <StackPanel Orientation="Horizontal"><TextBlock Text="◐" FontSize="18" Margin="0,0,10,0"/><TextBlock Text="Wallpaper &amp; Appearance" VerticalAlignment="Center"/></StackPanel>
                     </Button>
                 </StackPanel>
             </Border>
