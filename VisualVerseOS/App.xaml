@@ -43,22 +43,17 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Grid RenderTransformOrigin="0.5,0.72">
-                            <Grid.RenderTransform><ScaleTransform x:Name="Scale" ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
-                            <Border x:Name="Tile" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="18" Padding="5">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                        </Grid>
+                        <Border x:Name="Tile" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="18" Padding="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Scale" Property="ScaleX" Value="1.22"/>
-                                <Setter TargetName="Scale" Property="ScaleY" Value="1.22"/>
                                 <Setter TargetName="Tile" Property="Background" Value="#37FFFFFF"/>
                                 <Setter TargetName="Tile" Property="BorderBrush" Value="#58FFFFFF"/>
+                                <Setter TargetName="Tile" Property="Padding" Value="8"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Scale" Property="ScaleX" Value="1.08"/>
-                                <Setter TargetName="Scale" Property="ScaleY" Value="1.08"/>
+                                <Setter TargetName="Tile" Property="Opacity" Value="0.8"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
