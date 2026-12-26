@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cwchar>
+#include <utility>
+#include "graphics/D3DGlassRenderer.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "shell32.lib")
@@ -26,6 +28,7 @@ struct SurfaceState { Surface type; int hover = -1; };
 
 constexpr wchar_t kSurfaceClass[] = L"VisualVerseSurfaceV03";
 constexpr wchar_t kFinderClass[] = L"VisualVerseFinderV03";
+constexpr wchar_t kGlassClass[] = L"VisualVerseGlassLayerV01";
 constexpr COLORREF kInk = RGB(36, 43, 56);
 constexpr COLORREF kMuted = RGB(103, 112, 128);
 constexpr COLORREF kLine = RGB(222, 228, 237);
@@ -63,6 +66,11 @@ HWND g_mission = nullptr, g_notifications = nullptr;
 HWND g_searchEdit = nullptr, g_missionList = nullptr, g_notificationButton = nullptr;
 HWND g_finder = nullptr, g_finderList = nullptr, g_finderPathEdit = nullptr;
 bool g_finderMaximized = false;
+
+std::vector<visualverse::graphics::GlassSurface> g_glassSurfaces;
+std::vector<std::pair<HWND, HWND>> g_surfacePairs;
+visualverse::graphics::D3DGlassRenderer g_glassRenderer;
+bool g_glassReady = false;
 HFONT g_font = nullptr, g_smallFont = nullptr, g_titleFont = nullptr, g_iconFont = nullptr;
 
 SurfaceState sMenu{Surface::MenuBar}, sDock{Surface::Dock}, sWidget{Surface::Widget};
@@ -182,9 +190,28 @@ void OpenTarget(const wchar_t* target) {
 
 void RefreshWindowList();
 
+void SetSurfaceVisible(HWND contentWindow, bool visible) {
+    for (const auto& pair : g_surfacePairs) {
+        if (pair.first != contentWindow) continue;
+        if (visible) {
+            SetWindowPos(pair.second, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            ShowWindow(pair.second, SW_SHOWNOACTIVATE);
+            SetWindowPos(pair.first, HWND_TOPMOST, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            ShowWindow(pair.first, SW_SHOWNOACTIVATE);
+        } else {
+            ShowWindow(pair.first, SW_HIDE);
+            ShowWindow(pair.second, SW_HIDE);
+        }
+        return;
+    }
+    if (contentWindow) ShowWindow(contentWindow, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+}
+
 void HidePopovers() {
     HWND panels[] = {g_control, g_spotlight, g_launchpad, g_mission, g_notifications};
-    for (HWND panel : panels) if (panel) ShowWindow(panel, SW_HIDE);
+    for (HWND panel : panels) if (panel) SetSurfaceVisible(panel, false);
 }
 
 void ShowPanel(HWND panel) {
@@ -192,7 +219,7 @@ void ShowPanel(HWND panel) {
     const bool shouldShow = !IsWindowVisible(panel);
     HidePopovers();
     if (shouldShow) {
-        ShowWindow(panel, SW_SHOWNOACTIVATE);
+        SetSurfaceVisible(panel, true);
         SetForegroundWindow(panel);
         if (panel == g_spotlight && g_searchEdit) SetFocus(g_searchEdit);
         if (panel == g_mission) RefreshWindowList();
@@ -241,7 +268,6 @@ std::wstring SearchText() {
 }
 
 void DrawMenuBar(HDC dc, RECT rc) {
-    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,252),RGB(224,229,237),0);
     DrawTextLine(dc,L"◈  VisualVerse",RECT{18,0,145,rc.bottom},kInk,g_titleFont);
     DrawTextLine(dc,L"File",RECT{150,0,192,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
     DrawTextLine(dc,L"Edit",RECT{196,0,238,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
@@ -265,7 +291,6 @@ void DrawMenuBar(HDC dc, RECT rc) {
 }
 
 void DrawDock(HDC dc, RECT rc, int hover) {
-    FillRounded(dc,RECT{2,2,rc.right-2,rc.bottom-2},RGB(247,249,253),RGB(216,224,235),30);
     HPEN highlight=CreatePen(PS_SOLID,1,RGB(255,255,255));HGDIOBJ old=SelectObject(dc,highlight);
     MoveToEx(dc,24,3,nullptr);LineTo(dc,rc.right-24,3);SelectObject(dc,old);DeleteObject(highlight);
     const int cell=78,gap=4,total=static_cast<int>(kApps.size())*cell+(static_cast<int>(kApps.size())-1)*gap;
@@ -288,7 +313,6 @@ void DrawDock(HDC dc, RECT rc, int hover) {
 }
 
 void DrawWidget(HDC dc, RECT rc) {
-    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(221,228,238),22);
     SYSTEMTIME now{};GetLocalTime(&now);SYSTEM_POWER_STATUS power{};
     bool hasPower=GetSystemPowerStatus(&power)!=FALSE;
     wchar_t time[24]{},date[64]{},battery[48]{};
@@ -306,7 +330,6 @@ void DrawWidget(HDC dc, RECT rc) {
 }
 
 void DrawControlCenter(HDC dc, RECT rc, int hover) {
-    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(219,226,237),24);
     DrawTextLine(dc,L"Control Center",RECT{20,12,rc.right-18,46},kInk,g_titleFont);
     const wchar_t* titles[]={L"Wi-Fi",L"Bluetooth",L"Display",L"Sound",L"Personalization",L"Power"};
     const wchar_t* subtitles[]={L"Network status",L"Wireless devices",L"Brightness and scale",L"Volume and output",L"Wallpaper and colors",L"Battery options"};
@@ -327,7 +350,6 @@ void DrawControlCenter(HDC dc, RECT rc, int hover) {
 }
 
 void DrawLaunchpad(HDC dc, RECT rc, int hover) {
-    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(246,249,253),RGB(217,225,237),28);
     DrawTextLine(dc,L"Applications",RECT{28,14,rc.right-28,52},kInk,g_titleFont);
     const int cols=4,cellW=150,cellH=142,gapX=12,gapY=7,total=cols*cellW+(cols-1)*gapX,start=(rc.right-total)/2;
     for(int i=0;i<static_cast<int>(kApps.size());i++){
@@ -339,14 +361,12 @@ void DrawLaunchpad(HDC dc, RECT rc, int hover) {
 }
 
 void DrawMission(HDC dc, RECT rc) {
-    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(246,249,253),RGB(218,226,237),25);
     DrawTextLine(dc,L"Mission Control",RECT{24,13,rc.right-24,49},kInk,g_titleFont);
     DrawTextLine(dc,L"Select a window to bring it forward",RECT{25,48,rc.right-24,73},kMuted,g_smallFont);
     DrawTextLine(dc,L"OPEN WINDOWS",RECT{24,86,rc.right-24,110},kMuted,g_smallFont);
 }
 
 void DrawNotifications(HDC dc, RECT rc) {
-    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(219,226,237),24);
     SYSTEMTIME now{};GetLocalTime(&now);wchar_t date[64]{};
     swprintf_s(date,L"%04u-%02u-%02u",now.wYear,now.wMonth,now.wDay);
     DrawTextLine(dc,L"Notification Center",RECT{20,14,rc.right-16,48},kInk,g_titleFont);
@@ -547,6 +567,26 @@ void OpenFinder() {
     if (g_finder) { ShowWindow(g_finder, SW_RESTORE); SetForegroundWindow(g_finder); }
 }
 
+void DrawFallbackBackground(HDC dc, RECT rc, Surface type) {
+    switch(type) {
+    case Surface::MenuBar: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,252),RGB(224,229,237),0); break;
+    case Surface::Dock: FillRounded(dc,RECT{2,2,rc.right-2,rc.bottom-2},RGB(247,249,253),RGB(216,224,235),30); break;
+    case Surface::Widget: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(221,228,238),22); break;
+    case Surface::ControlCenter: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(219,226,237),24); break;
+    case Surface::Launchpad: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(246,249,253),RGB(217,225,237),28); break;
+    case Surface::Mission: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(246,249,253),RGB(218,226,237),25); break;
+    case Surface::Notifications: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(219,226,237),24); break;
+    case Surface::Spotlight: FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(39,45,57),RGB(69,79,96),25); break;
+    }
+}
+
+LRESULT CALLBACK GlassLayerProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if(msg==WM_NCHITTEST) return HTTRANSPARENT;
+    if(msg==WM_ERASEBKGND) return 1;
+    if(msg==WM_PAINT) { PAINTSTRUCT ps{}; BeginPaint(hwnd,&ps); EndPaint(hwnd,&ps); return 0; }
+    return DefWindowProcW(hwnd,msg,wp,lp);
+}
+
 LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     auto* state = reinterpret_cast<SurfaceState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (msg == WM_NCCREATE) {
@@ -577,8 +617,20 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 18, 205, 304, 32, hwnd, reinterpret_cast<HMENU>(ID_NOTIFICATION_BUTTON), nullptr, nullptr);
         }
         return 0;
-    case WM_TIMER: InvalidateRect(hwnd, nullptr, FALSE); return 0;
-    case WM_ERASEBKGND: return 1;
+    case WM_TIMER:
+        if (state->type == Surface::MenuBar && wp == 2 && g_glassReady) {
+            g_glassRenderer.Render(g_glassSurfaces);
+            return 0;
+        }
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+    case WM_ERASEBKGND: {
+        RECT area{}; GetClientRect(hwnd,&area);
+        HBRUSH black=CreateSolidBrush(RGB(0,0,0));
+        FillRect(reinterpret_cast<HDC>(wp),&area,black);
+        DeleteObject(black);
+        return 1;
+    }
     case WM_CTLCOLOREDIT:
         if(state->type==Surface::Spotlight){
             HDC editDc=reinterpret_cast<HDC>(wp);SetTextColor(editDc,RGB(248,250,255));SetBkColor(editDc,RGB(52,60,74));
@@ -594,6 +646,10 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_PAINT: {
         PAINTSTRUCT ps{}; HDC dc = BeginPaint(hwnd, &ps);
         RECT rc{}; GetClientRect(hwnd, &rc);
+        HBRUSH black=CreateSolidBrush(RGB(0,0,0));
+        FillRect(dc,&rc,black);
+        DeleteObject(black);
+        if(!g_glassReady) DrawFallbackBackground(dc,rc,state->type);
         switch (state->type) {
         case Surface::MenuBar: DrawMenuBar(dc, rc); break;
         case Surface::Dock: DrawDock(dc, rc, state->hover); break;
@@ -603,7 +659,6 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case Surface::Mission: DrawMission(dc, rc); break;
         case Surface::Notifications: DrawNotifications(dc, rc); break;
         case Surface::Spotlight:
-            FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(39,45,57),RGB(69,79,96),25);
             DrawTextLine(dc,L"Search or Ask",RECT{24,13,rc.right-22,48},RGB(250,252,255),g_titleFont);
             DrawTextLine(dc,L"Apps  •  Files  •  Web",RECT{24,103,rc.right-22,127},RGB(197,205,218),g_smallFont);
             break;
@@ -683,17 +738,45 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 HWND CreateSurface(HINSTANCE instance, SurfaceState* state, int x, int y, int width, int height, bool visible) {
+    DWORD glassEx = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED |
+                    WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+    HWND glassWindow = CreateWindowExW(glassEx,kGlassClass,L"VisualVerse Glass",
+        WS_POPUP,x,y,width,height,nullptr,nullptr,instance,nullptr);
+    if(!glassWindow) return nullptr;
+    SetWindowDisplayAffinity(glassWindow,WDA_EXCLUDEFROMCAPTURE);
+    HRGN glassRegion = state->type==Surface::MenuBar ? CreateRectRgn(0,0,width+1,height+1) :
+        CreateRoundRectRgn(0,0,width+1,height+1,state->type==Surface::Dock?30:23,state->type==Surface::Dock?30:23);
+    if(!SetWindowRgn(glassWindow,glassRegion,TRUE)) DeleteObject(glassRegion);
+
+    float layer = state->type==Surface::Dock ? 1.3f :
+                  state->type==Surface::Spotlight ? 3.0f : 2.0f;
+    float radius = state->type==Surface::MenuBar ? 0.0f :
+                   state->type==Surface::Dock ? 22.0f : 20.0f;
+    float blur = state->type==Surface::Dock ? 4.0f :
+                 state->type==Surface::MenuBar ? 2.0f :
+                 state->type==Surface::Spotlight ? 18.0f : 10.0f;
+    g_glassSurfaces.push_back(visualverse::graphics::GlassSurface{
+        glassWindow,RECT{x,y,x+width,y+height},layer,radius,blur
+    });
+
     HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED,
         kSurfaceClass, L"VisualVerse", WS_POPUP, x, y, width, height,
         nullptr, nullptr, instance, state);
-    if (!hwnd) return nullptr;
-    const BYTE opacity = state->type==Surface::MenuBar ? 220 : state->type==Surface::Dock ? 232 :
-                         state->type==Surface::Widget ? 226 : 238;
-    SetLayeredWindowAttributes(hwnd,0,opacity,LWA_ALPHA);
+    if (!hwnd) { DestroyWindow(glassWindow); return nullptr; }
+    SetLayeredWindowAttributes(hwnd,RGB(0,0,0),255,LWA_COLORKEY);
+    SetWindowDisplayAffinity(hwnd,WDA_EXCLUDEFROMCAPTURE);
     HRGN region = state->type==Surface::MenuBar ? CreateRectRgn(0,0,width+1,height+1) :
         CreateRoundRectRgn(0,0,width+1,height+1,state->type==Surface::Dock?30:23,state->type==Surface::Dock?30:23);
-    if (!SetWindowRgn(hwnd, region, TRUE)) DeleteObject(region);
-    if (visible) { ShowWindow(hwnd, SW_SHOWNOACTIVATE); UpdateWindow(hwnd); }
+    if (!SetWindowRgn(hwnd,region,TRUE)) DeleteObject(region);
+    g_surfacePairs.emplace_back(hwnd,glassWindow);
+    if(visible) {
+        ShowWindow(glassWindow,SW_SHOWNOACTIVATE);
+        ShowWindow(hwnd,SW_SHOWNOACTIVATE);
+        UpdateWindow(hwnd);
+    } else {
+        ShowWindow(glassWindow,SW_HIDE);
+        ShowWindow(hwnd,SW_HIDE);
+    }
     return hwnd;
 }
 
@@ -719,16 +802,23 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     surfaceClass.lpfnWndProc = SurfaceProc;
     surfaceClass.hInstance = instance;
     surfaceClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    surfaceClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    surfaceClass.hbrBackground = CreateSolidBrush(RGB(0,0,0));
     surfaceClass.lpszClassName = kSurfaceClass;
     surfaceClass.style = CS_HREDRAW | CS_VREDRAW;
     if (!RegisterClassExW(&surfaceClass)) return 1;
+
+    WNDCLASSEXW glassClass{sizeof(glassClass)};
+    glassClass.lpfnWndProc = GlassLayerProc;
+    glassClass.hInstance = instance;
+    glassClass.hbrBackground = nullptr;
+    glassClass.lpszClassName = kGlassClass;
+    if (!RegisterClassExW(&glassClass)) return 1;
 
     const int sw = GetSystemMetrics(SM_CXSCREEN);
     const int sh = GetSystemMetrics(SM_CYSCREEN);
     g_menu = CreateSurface(instance,&sMenu,0,0,sw,38,true);
     g_dock = CreateSurface(instance,&sDock,(sw-700)/2,sh-112,700,104,true);
-    g_widget = CreateSurface(instance,&sWidget,sw-294,56,276,196,true);
+    g_widget = CreateSurface(instance,&sWidget,24,56,276,196,true);
     g_control = CreateSurface(instance,&sControl,sw-366,52,352,392,false);
     g_spotlight = CreateSurface(instance,&sSpotlight,(sw-620)/2,84,620,148,false);
     g_launchpad = CreateSurface(instance,&sLaunchpad,(sw-690)/2,(sh-380)/2,690,380,false);
@@ -736,6 +826,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     g_notifications = CreateSurface(instance,&sNotifications,sw-354,52,338,270,false);
     if (!g_menu || !g_dock || !g_widget || !g_control || !g_spotlight ||
         !g_launchpad || !g_mission || !g_notifications) return 2;
+
+    std::wstring glassError;
+    g_glassReady = g_glassRenderer.Initialize(g_menu,glassError);
+    if(g_glassReady) {
+        g_glassRenderer.Render(g_glassSurfaces);
+        SetTimer(g_menu,2,33,nullptr);
+    } else {
+        std::wstring message=L"VisualVerse could not start the real-time glass renderer.\n\n";
+        message+=glassError;
+        message+=L"\n\nThe shell will continue in fallback mode.";
+        MessageBoxW(nullptr,message.c_str(),L"VisualVerse graphics fallback",MB_OK|MB_ICONWARNING);
+    }
 
     RegisterHotKey(nullptr, 1, MOD_CONTROL | MOD_SHIFT, VK_SPACE);
     RegisterHotKey(nullptr, 2, MOD_CONTROL | MOD_ALT, 'C');
@@ -761,6 +863,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     for (int id = 1; id <= 5; ++id) UnregisterHotKey(nullptr, id);
+    KillTimer(g_menu,2);
+    g_glassRenderer.Shutdown();
     if (g_font) DeleteObject(g_font);
     if (g_smallFont) DeleteObject(g_smallFont);
     if (g_titleFont) DeleteObject(g_titleFont);
