@@ -21,7 +21,7 @@ static_assert(sizeof(Float4) == 16);
 static_assert(alignof(GlassParams) == 16);
 static_assert(sizeof(GlassParams) == 176, "Must match the BubuOS HLSL Params cbuffer");
 
-enum class GlassLayer : float {
+enum class GlassLayer : int {
     None = 0.0f, Dock = 1.0f, Menu = 2.0f, DarkWindow = 3.0f,
     LightWindow = 4.0f, Text = 5.0f, LightButton = 6.0f,
     DarkButton = 7.0f, DockInnerShadows = 8.0f, NameLabel = 9.0f
