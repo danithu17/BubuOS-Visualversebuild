@@ -130,6 +130,7 @@ void ShowPanel(HWND panel) {
 }
 
 void OpenFinder();
+void RefreshWindowList();
 
 void OpenApp(int index) {
     if (index < 0 || index >= static_cast<int>(kApps.size())) return;
