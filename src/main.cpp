@@ -11,6 +11,7 @@
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <cmath>
 #include <cwchar>
 
 #pragma comment(lib, "comctl32.lib")
@@ -29,7 +30,7 @@ constexpr COLORREF kInk = RGB(36, 43, 56);
 constexpr COLORREF kMuted = RGB(103, 112, 128);
 constexpr COLORREF kLine = RGB(222, 228, 237);
 constexpr COLORREF kPanel = RGB(249, 251, 254);
-constexpr BYTE kAlpha = 248;
+constexpr BYTE kAlpha = 232; // tuned translucent surfaces
 
 enum : int {
     ID_SEARCH_EDIT = 701, ID_SEARCH_BUTTON = 702,
@@ -61,6 +62,7 @@ HWND g_control = nullptr, g_spotlight = nullptr, g_launchpad = nullptr;
 HWND g_mission = nullptr, g_notifications = nullptr;
 HWND g_searchEdit = nullptr, g_missionList = nullptr, g_notificationButton = nullptr;
 HWND g_finder = nullptr, g_finderList = nullptr, g_finderPathEdit = nullptr;
+bool g_finderMaximized = false;
 HFONT g_font = nullptr, g_smallFont = nullptr, g_titleFont = nullptr, g_iconFont = nullptr;
 
 SurfaceState sMenu{Surface::MenuBar}, sDock{Surface::Dock}, sWidget{Surface::Widget};
@@ -101,11 +103,77 @@ void FillRounded(HDC dc, RECT rect, COLORREF fill, COLORREF border, int radius =
 }
 
 void DrawAppMark(HDC dc, int cx, int cy, int size, int index) {
-    const auto& app = kApps[static_cast<size_t>(index)];
-    RECT r{cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2};
-    FillRounded(dc, r, app.color, app.color, size / 3);
-    RECT mark{r.left, r.top, r.right, r.bottom};
-    DrawTextLine(dc, app.mark, mark, RGB(255, 255, 255), g_iconFont, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    const auto& app=kApps[static_cast<size_t>(index)];
+    const int h=size/2;
+    RECT r{cx-h,cy-h,cx+h,cy+h};
+    FillRounded(dc,r,app.color,RGB(255,255,255),size/4);
+    HPEN white=CreatePen(PS_SOLID,(std::max)(2,size/18),RGB(255,255,255));
+    HGDIOBJ oldPen=SelectObject(dc,white);
+    HGDIOBJ oldBrush=SelectObject(dc,GetStockObject(NULL_BRUSH));
+    switch(index){
+    case 0: { // Finder-like split face
+        MoveToEx(dc,cx,cy-h+5,nullptr);LineTo(dc,cx,cy+h-5);
+        Ellipse(dc,cx-h/2,cy-h/3,cx-h/2+4,cy-h/3+4);
+        Ellipse(dc,cx+h/4,cy-h/3,cx+h/4+4,cy-h/3+4);
+        Arc(dc,cx-h/2,cy-h/4,cx+h/2,cy+h/2,cx-h/2,cy,cx+h/2,cy);
+        break;
+    }
+    case 1: { // Compass
+        Ellipse(dc,cx-h/2,cy-h/2,cx+h/2,cy+h/2);
+        POINT p[3]{{cx,cy-h/3},{cx+h/3,cy+h/3},{cx+2,cy+2}};
+        HBRUSH red=CreateSolidBrush(RGB(245,91,80));
+        HGDIOBJ ob=SelectObject(dc,red);Polygon(dc,p,3);SelectObject(dc,ob);DeleteObject(red);
+        break;
+    }
+    case 2: { // Mail envelope
+        RECT e{cx-h/2,cy-h/3,cx+h/2,cy+h/3};
+        FillRounded(dc,e,RGB(255,255,255),RGB(255,255,255),5);
+        MoveToEx(dc,e.left+2,e.top+2,nullptr);LineTo(dc,cx,cy+2);LineTo(dc,e.right-2,e.top+2);
+        break;
+    }
+    case 3: { // Settings gear
+        for(int n=0;n<8;n++){
+            double a=n*3.141592653589793/4.0;
+            MoveToEx(dc,cx+static_cast<int>(std::cos(a)*h/3),cy+static_cast<int>(std::sin(a)*h/3),nullptr);
+            LineTo(dc,cx+static_cast<int>(std::cos(a)*(h/2-2)),cy+static_cast<int>(std::sin(a)*(h/2-2)));
+        }
+        Ellipse(dc,cx-h/3,cy-h/3,cx+h/3,cy+h/3);
+        Ellipse(dc,cx-3,cy-3,cx+3,cy+3);
+        break;
+    }
+    case 4: { // Notes
+        RECT paper{cx-h/2,cy-h/2,cx+h/2,cy+h/2};
+        FillRounded(dc,paper,RGB(255,255,255),RGB(255,255,255),4);
+        HPEN line=CreatePen(PS_SOLID,1,RGB(205,173,92));
+        SelectObject(dc,line);
+        for(int y=cy-h/4;y<cy+h/2-2;y+=5){MoveToEx(dc,cx-h/3,y,nullptr);LineTo(dc,cx+h/3,y);}
+        SelectObject(dc,white);DeleteObject(line);
+        break;
+    }
+    case 5: { // Calculator
+        RECT body{cx-h/2,cy-h/2,cx+h/2,cy+h/2};
+        FillRounded(dc,body,RGB(46,55,68),RGB(255,255,255),6);
+        RECT screen{body.left+4,body.top+4,body.right-4,body.top+h/3};
+        FillRounded(dc,screen,RGB(190,220,204),RGB(190,220,204),3);
+        for(int y=cy+1;y<cy+h/2-2;y+=6)for(int x=cx-h/3;x<cx+h/2-2;x+=6)
+            Ellipse(dc,x-1,y-1,x+2,y+2);
+        break;
+    }
+    case 6: { // Photos flower
+        const COLORREF colors[6]{RGB(250,82,90),RGB(255,164,61),RGB(242,210,63),RGB(71,183,122),RGB(65,154,230),RGB(153,105,221)};
+        for(int n=0;n<6;n++){
+            double a=n*3.141592653589793/3.0;
+            int x=cx+static_cast<int>(std::cos(a)*h/3),y=cy+static_cast<int>(std::sin(a)*h/3);
+            HBRUSH petal=CreateSolidBrush(colors[n]);HGDIOBJ ob=SelectObject(dc,petal);
+            Ellipse(dc,x-5,y-7,x+5,y+7);SelectObject(dc,ob);DeleteObject(petal);
+        }
+        break;
+    }
+    case 7: // Launchpad grid
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)Ellipse(dc,cx+x*7-2,cy+y*7-2,cx+x*7+3,cy+y*7+3);
+        break;
+    }
+    SelectObject(dc,oldBrush);SelectObject(dc,oldPen);DeleteObject(white);
 }
 
 void OpenTarget(const wchar_t* target) {
@@ -173,108 +241,123 @@ std::wstring SearchText() {
 }
 
 void DrawMenuBar(HDC dc, RECT rc) {
-    FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, RGB(250, 252, 255), kLine, 0);
-    DrawTextLine(dc, L"VisualVerse", RECT{18, 0, 142, rc.bottom}, kInk, g_titleFont);
-    DrawTextLine(dc, L"File", RECT{150, 0, 194, rc.bottom}, kMuted);
-    DrawTextLine(dc, L"Edit", RECT{198, 0, 242, rc.bottom}, kMuted);
-    DrawTextLine(dc, L"View", RECT{246, 0, 295, rc.bottom}, kMuted);
-    DrawTextLine(dc, L"Window", RECT{300, 0, 373, rc.bottom}, kMuted);
-    DrawTextLine(dc, L"Help", RECT{378, 0, 420, rc.bottom}, kMuted);
+    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,252),RGB(224,229,237),0);
+    DrawTextLine(dc,L"◈  VisualVerse",RECT{18,0,145,rc.bottom},kInk,g_titleFont);
+    DrawTextLine(dc,L"File",RECT{150,0,192,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
+    DrawTextLine(dc,L"Edit",RECT{196,0,238,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
+    DrawTextLine(dc,L"View",RECT{242,0,291,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
+    DrawTextLine(dc,L"Window",RECT{296,0,362,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
+    DrawTextLine(dc,L"Help",RECT{367,0,410,rc.bottom},kMuted,g_smallFont,DT_CENTER|DT_VCENTER);
 
-    SYSTEMTIME now{}; GetLocalTime(&now);
-    wchar_t clock[48]{};
-    swprintf_s(clock, L"%02u:%02u  %02u/%02u/%04u", now.wHour, now.wMinute, now.wDay, now.wMonth, now.wYear);
-    DrawTextLine(dc, L"Search", RECT{rc.right - 355, 0, rc.right - 286, rc.bottom}, RGB(72, 93, 125), g_smallFont, DT_CENTER | DT_VCENTER);
-    DrawTextLine(dc, L"Control", RECT{rc.right - 278, 0, rc.right - 204, rc.bottom}, kInk, g_smallFont, DT_CENTER | DT_VCENTER);
-    DrawTextLine(dc, L"Notifications", RECT{rc.right - 197, 0, rc.right - 96, rc.bottom}, kInk, g_smallFont, DT_CENTER | DT_VCENTER);
-    DrawTextLine(dc, clock, RECT{rc.right - 92, 0, rc.right - 10, rc.bottom}, kMuted, g_smallFont, DT_RIGHT | DT_VCENTER);
+    const int cy=rc.bottom/2,wifiX=rc.right-338;
+    HPEN pen=CreatePen(PS_SOLID,2,RGB(75,84,101));HGDIOBJ old=SelectObject(dc,pen);
+    Arc(dc,wifiX-10,cy-12,wifiX+10,cy+8,wifiX-10,cy+3,wifiX+10,cy+3);
+    Arc(dc,wifiX-6,cy-7,wifiX+6,cy+5,wifiX-6,cy+2,wifiX+6,cy+2);
+    Ellipse(dc,wifiX-2,cy+5,wifiX+2,cy+9);SelectObject(dc,old);DeleteObject(pen);
+    int bx=rc.right-310;Rectangle(dc,bx,cy-7,bx+20,cy+7);Rectangle(dc,bx+20,cy-3,bx+23,cy+3);
+    HBRUSH green=CreateSolidBrush(RGB(91,164,112));RECT fill{bx+2,cy-5,bx+15,cy+5};FillRect(dc,&fill,green);DeleteObject(green);
+    DrawTextLine(dc,L"Search",RECT{rc.right-278,0,rc.right-224,rc.bottom},RGB(72,91,120),g_smallFont,DT_CENTER|DT_VCENTER);
+    DrawTextLine(dc,L"Control",RECT{rc.right-218,0,rc.right-158,rc.bottom},kInk,g_smallFont,DT_CENTER|DT_VCENTER);
+    DrawTextLine(dc,L"Notifications",RECT{rc.right-151,0,rc.right-75,rc.bottom},kInk,g_smallFont,DT_CENTER|DT_VCENTER);
+    SYSTEMTIME now{};GetLocalTime(&now);wchar_t clock[40]{};
+    swprintf_s(clock,L"%02u:%02u  %02u/%02u",now.wHour,now.wMinute,now.wDay,now.wMonth);
+    DrawTextLine(dc,clock,RECT{rc.right-72,0,rc.right-10,rc.bottom},kMuted,g_smallFont,DT_RIGHT|DT_VCENTER);
 }
 
 void DrawDock(HDC dc, RECT rc, int hover) {
-    FillRounded(dc, RECT{1, 1, rc.right - 1, rc.bottom - 1}, RGB(250, 252, 255), RGB(220, 227, 237), 27);
-    const int cell = 82, gap = 7;
-    const int total = static_cast<int>(kApps.size()) * cell + (static_cast<int>(kApps.size()) - 1) * gap;
-    const int start = (rc.right - total) / 2;
-    for (int i = 0; i < static_cast<int>(kApps.size()); ++i) {
-        const int left = start + i * (cell + gap);
-        if (hover == i) FillRounded(dc, RECT{left + 3, 7, left + cell - 3, rc.bottom - 7}, RGB(237, 242, 250), RGB(228, 234, 244), 17);
-        DrawAppMark(dc, left + cell / 2, 40, hover == i ? 43 : 38, i);
-        DrawTextLine(dc, kApps[static_cast<size_t>(i)].name, RECT{left, 68, left + cell, 100},
-                     kMuted, g_smallFont, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    FillRounded(dc,RECT{2,2,rc.right-2,rc.bottom-2},RGB(247,249,253),RGB(216,224,235),30);
+    HPEN highlight=CreatePen(PS_SOLID,1,RGB(255,255,255));HGDIOBJ old=SelectObject(dc,highlight);
+    MoveToEx(dc,24,3,nullptr);LineTo(dc,rc.right-24,3);SelectObject(dc,old);DeleteObject(highlight);
+    const int cell=78,gap=4,total=static_cast<int>(kApps.size())*cell+(static_cast<int>(kApps.size())-1)*gap;
+    const int start=(rc.right-total)/2;
+    for(int i=0;i<static_cast<int>(kApps.size());i++){
+        int left=start+i*(cell+gap),center=left+cell/2;
+        if(hover==i){
+            RECT tip{center-42,4,center+42,25};
+            FillRounded(dc,tip,RGB(255,255,255),RGB(224,229,237),9);
+            DrawTextLine(dc,kApps[static_cast<size_t>(i)].name,RECT{tip.left+3,tip.top,tip.right-3,tip.bottom},kInk,g_smallFont,DT_CENTER|DT_VCENTER);
+        }
+        DrawAppMark(dc,center,hover==i?59:56,hover==i?55:47,i);
+        if(i==0||i==1||i==3){
+            HBRUSH dot=CreateSolidBrush(RGB(82,91,106));HGDIOBJ ob=SelectObject(dc,dot);
+            HGDIOBJ op=SelectObject(dc,GetStockObject(NULL_PEN));
+            Ellipse(dc,center-2,rc.bottom-13,center+2,rc.bottom-9);
+            SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(dot);
+        }
     }
 }
 
 void DrawWidget(HDC dc, RECT rc) {
-    FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, RGB(250, 252, 255), kLine, 22);
-    SYSTEMTIME now{}; GetLocalTime(&now);
-    SYSTEM_POWER_STATUS power{};
-    const bool hasPower = GetSystemPowerStatus(&power) != FALSE;
-    wchar_t time[24]{}, date[64]{}, battery[40]{};
-    swprintf_s(time, L"%02u:%02u", now.wHour, now.wMinute);
-    swprintf_s(date, L"%04u-%02u-%02u", now.wYear, now.wMonth, now.wDay);
-    if (hasPower && power.BatteryLifePercent != 255)
-        swprintf_s(battery, L"Battery  %u%%", power.BatteryLifePercent);
-    else
-        wcscpy_s(battery, L"Power status unavailable");
-    DrawTextLine(dc, L"DESKTOP  /  TODAY", RECT{18, 12, rc.right - 14, 32}, kMuted, g_smallFont);
-    DrawTextLine(dc, time, RECT{18, 32, rc.right - 14, 88}, kInk, g_titleFont);
-    DrawTextLine(dc, date, RECT{18, 90, rc.right - 14, 113}, kMuted, g_smallFont);
-    DrawTextLine(dc, battery, RECT{18, 117, rc.right - 14, 141}, RGB(75, 110, 155), g_smallFont);
-    DrawTextLine(dc, L"Calendar and weather", RECT{18, 145, rc.right - 14, 166}, kMuted, g_smallFont);
+    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(221,228,238),22);
+    SYSTEMTIME now{};GetLocalTime(&now);SYSTEM_POWER_STATUS power{};
+    bool hasPower=GetSystemPowerStatus(&power)!=FALSE;
+    wchar_t time[24]{},date[64]{},battery[48]{};
+    swprintf_s(time,L"%02u:%02u",now.wHour,now.wMinute);
+    swprintf_s(date,L"%04u-%02u-%02u",now.wYear,now.wMonth,now.wDay);
+    if(hasPower&&power.BatteryLifePercent!=255)swprintf_s(battery,L"Battery  %u%%",power.BatteryLifePercent);
+    else wcscpy_s(battery,L"Power status unavailable");
+    DrawTextLine(dc,L"DESKTOP  /  TODAY",RECT{18,12,rc.right-14,31},kMuted,g_smallFont);
+    DrawTextLine(dc,time,RECT{17,29,rc.right-12,92},kInk,g_titleFont);
+    DrawTextLine(dc,date,RECT{18,92,rc.right-14,114},kMuted,g_smallFont);
+    FillRounded(dc,RECT{14,122,rc.right-14,160},RGB(232,240,249),RGB(232,240,249),12);
+    DrawTextLine(dc,L"Weather",RECT{26,124,rc.right-22,142},RGB(57,102,153),g_font);
+    DrawTextLine(dc,L"Open forecast  ↗",RECT{26,141,rc.right-22,157},kMuted,g_smallFont);
+    DrawTextLine(dc,battery,RECT{18,164,rc.right-14,rc.bottom-5},kMuted,g_smallFont);
 }
 
 void DrawControlCenter(HDC dc, RECT rc, int hover) {
-    FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, RGB(249, 251, 254), kLine, 24);
-    DrawTextLine(dc, L"Control Center", RECT{20, 12, rc.right - 16, 48}, kInk, g_titleFont);
-    const wchar_t* titles[] = {L"Wi-Fi / Network", L"Bluetooth", L"Display", L"Sound", L"Personalization", L"Power"};
-    const wchar_t* subtitles[] = {L"Connection settings", L"Wireless devices", L"Brightness and scale", L"Volume and output", L"Wallpaper and colors", L"Battery options"};
-    for (int i = 0; i < 6; ++i) {
-        const int col = i % 2, row = i / 2;
-        const int x = 14 + col * 160, y = 58 + row * 100;
-        RECT tile{x, y, x + 150, y + 88};
-        if (hover == i) FillRounded(dc, tile, RGB(235, 241, 250), RGB(218, 227, 240), 15);
-        else FillRounded(dc, tile, RGB(244, 247, 251), RGB(232, 236, 243), 15);
-        DrawTextLine(dc, titles[i], RECT{x + 12, y + 12, x + 140, y + 42}, kInk, g_font);
-        DrawTextLine(dc, subtitles[i], RECT{x + 12, y + 45, x + 140, y + 72}, kMuted, g_smallFont);
+    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(219,226,237),24);
+    DrawTextLine(dc,L"Control Center",RECT{20,12,rc.right-18,46},kInk,g_titleFont);
+    const wchar_t* titles[]={L"Wi-Fi",L"Bluetooth",L"Display",L"Sound",L"Personalization",L"Power"};
+    const wchar_t* subtitles[]={L"Network status",L"Wireless devices",L"Brightness and scale",L"Volume and output",L"Wallpaper and colors",L"Battery options"};
+    const COLORREF accents[]={RGB(67,137,215),RGB(105,128,197),RGB(91,153,208),RGB(105,135,188),RGB(154,117,194),RGB(88,157,119)};
+    for(int i=0;i<6;i++){
+        int col=i%2,row=i/2,x=13+col*170,y=54+row*94;
+        RECT tile{x,y,x+159,y+84};
+        FillRounded(dc,tile,hover==i?RGB(233,240,250):RGB(241,245,250),hover==i?RGB(205,218,237):RGB(230,235,243),15);
+        HBRUSH accent=CreateSolidBrush(accents[i]);HGDIOBJ ob=SelectObject(dc,accent);
+        HGDIOBJ op=SelectObject(dc,GetStockObject(NULL_PEN));Ellipse(dc,x+12,y+11,x+43,y+42);
+        SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(accent);
+        const wchar_t mark=i==0?L"W":i==1?L"B":i==2?L"D":i==3?L"S":i==4?L"A":L"P";
+        DrawTextLine(dc,mark,RECT{x+12,y+11,x+43,y+42},RGB(255,255,255),g_smallFont,DT_CENTER|DT_VCENTER);
+        DrawTextLine(dc,titles[i],RECT{x+51,y+8,x+151,y+34},kInk,g_font);
+        DrawTextLine(dc,subtitles[i],RECT{x+51,y+34,x+153,y+69},kMuted,g_smallFont);
     }
+    DrawTextLine(dc,L"QUICK SETTINGS",RECT{17,343,rc.right-16,365},kMuted,g_smallFont);
 }
 
 void DrawLaunchpad(HDC dc, RECT rc, int hover) {
-    FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, RGB(249, 251, 254), kLine, 26);
-    DrawTextLine(dc, L"Applications", RECT{26, 14, rc.right - 24, 50}, kInk, g_titleFont);
-    const int cols = 4, cellW = 145, cellH = 142, gapX = 12, gapY = 8;
-    const int total = cols * cellW + (cols - 1) * gapX;
-    const int start = (rc.right - total) / 2;
-    for (int i = 0; i < static_cast<int>(kApps.size()); ++i) {
-        const int col = i % cols, row = i / cols;
-        const int x = start + col * (cellW + gapX), y = 58 + row * (cellH + gapY);
-        if (hover == i) FillRounded(dc, RECT{x, y, x + cellW, y + cellH}, RGB(235, 241, 250), RGB(220, 228, 240), 18);
-        DrawAppMark(dc, x + cellW / 2, y + 54, 48, i);
-        DrawTextLine(dc, kApps[static_cast<size_t>(i)].name, RECT{x, y + 91, x + cellW, y + 125}, kInk, g_font, DT_CENTER | DT_VCENTER);
+    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(246,249,253),RGB(217,225,237),28);
+    DrawTextLine(dc,L"Applications",RECT{28,14,rc.right-28,52},kInk,g_titleFont);
+    const int cols=4,cellW=150,cellH=142,gapX=12,gapY=7,total=cols*cellW+(cols-1)*gapX,start=(rc.right-total)/2;
+    for(int i=0;i<static_cast<int>(kApps.size());i++){
+        int col=i%cols,row=i/cols,x=start+col*(cellW+gapX),y=57+row*(cellH+gapY);
+        if(hover==i)FillRounded(dc,RECT{x,y,x+cellW,y+cellH},RGB(233,240,250),RGB(220,228,240),18);
+        DrawAppMark(dc,x+cellW/2,y+55,56,i);
+        DrawTextLine(dc,kApps[static_cast<size_t>(i)].name,RECT{x,y+91,x+cellW,y+124},kInk,g_font,DT_CENTER|DT_VCENTER);
     }
 }
 
 void DrawMission(HDC dc, RECT rc) {
-    FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, RGB(249, 251, 254), kLine, 24);
-    DrawTextLine(dc, L"Mission Control", RECT{22, 12, rc.right - 60, 52}, kInk, g_titleFont);
-    DrawTextLine(dc, L"Choose an open window below to bring it to the front.", RECT{22, 49, rc.right - 20, 76}, kMuted, g_smallFont);
-    DrawTextLine(dc, L"Open windows", RECT{22, 86, rc.right - 20, 112}, kMuted, g_font);
+    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(246,249,253),RGB(218,226,237),25);
+    DrawTextLine(dc,L"Mission Control",RECT{24,13,rc.right-24,49},kInk,g_titleFont);
+    DrawTextLine(dc,L"Select a window to bring it forward",RECT{25,48,rc.right-24,73},kMuted,g_smallFont);
+    DrawTextLine(dc,L"OPEN WINDOWS",RECT{24,86,rc.right-24,110},kMuted,g_smallFont);
 }
 
 void DrawNotifications(HDC dc, RECT rc) {
-    FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, RGB(249, 251, 254), kLine, 24);
-    SYSTEMTIME now{}; GetLocalTime(&now);
-    wchar_t date[64]{};
-    swprintf_s(date, L"%04u-%02u-%02u", now.wYear, now.wMonth, now.wDay);
-    DrawTextLine(dc, L"Notification Center", RECT{20, 14, rc.right - 16, 48}, kInk, g_titleFont);
-    DrawTextLine(dc, date, RECT{20, 54, rc.right - 16, 82}, kMuted, g_smallFont);
-    FillRounded(dc, RECT{14, 92, rc.right - 14, 184}, RGB(241, 245, 250), RGB(231, 236, 244), 16);
-    DrawTextLine(dc, L"You're all caught up", RECT{28, 110, rc.right - 26, 140}, kInk, g_font);
-    DrawTextLine(dc, L"Windows notifications appear in Action Center.", RECT{28, 143, rc.right - 26, 166}, kMuted, g_smallFont);
+    FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(247,249,253),RGB(219,226,237),24);
+    SYSTEMTIME now{};GetLocalTime(&now);wchar_t date[64]{};
+    swprintf_s(date,L"%04u-%02u-%02u",now.wYear,now.wMonth,now.wDay);
+    DrawTextLine(dc,L"Notification Center",RECT{20,14,rc.right-16,48},kInk,g_titleFont);
+    DrawTextLine(dc,date,RECT{20,53,rc.right-16,78},kMuted,g_smallFont);
+    FillRounded(dc,RECT{14,91,rc.right-14,189},RGB(240,244,249),RGB(230,235,243),16);
+    DrawTextLine(dc,L"You're all caught up",RECT{28,109,rc.right-25,139},kInk,g_font);
+    DrawTextLine(dc,L"New notifications will appear here.",RECT{28,143,rc.right-25,169},kMuted,g_smallFont);
 }
 
 int HitDock(RECT rc, int x, int y) {
-    const int cell = 82, gap = 7;
+    const int cell = 78, gap = 4;
     const int total = static_cast<int>(kApps.size()) * cell + (static_cast<int>(kApps.size()) - 1) * gap;
     const int start = (rc.right - total) / 2;
     if (y < 3 || y > 105) return -1;
@@ -285,7 +368,7 @@ int HitDock(RECT rc, int x, int y) {
     return -1;
 }
 int HitLaunchpad(RECT rc, int x, int y) {
-    const int cols = 4, cellW = 145, cellH = 142, gapX = 12, gapY = 8;
+    const int cols = 4, cellW = 150, cellH = 142, gapX = 12, gapY = 7;
     const int start = (rc.right - (cols * cellW + (cols - 1) * gapX)) / 2;
     for (int i = 0; i < static_cast<int>(kApps.size()); ++i) {
         const int col = i % cols, row = i / cols;
@@ -294,10 +377,10 @@ int HitLaunchpad(RECT rc, int x, int y) {
     }
     return -1;
 }
-int HitControlCenter(int x, int y) {
-    if (x < 14 || x >= 334 || y < 58 || y >= 358) return -1;
-    const int col = (x - 14) / 160, row = (y - 58) / 100;
-    return (row * 2 + col < 6 && col < 2 && row < 3) ? row * 2 + col : -1;
+int HitControlCenter(int x,int y) {
+    if(x<13||x>=343||y<54||y>=336)return -1;
+    const int col=(x-13)/170,row=(y-54)/94;
+    return (col<2&&row<3)?row*2+col:-1;
 }
 void OpenControlItem(int index) {
     const wchar_t* pages[] = {
@@ -496,6 +579,18 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_TIMER: InvalidateRect(hwnd, nullptr, FALSE); return 0;
     case WM_ERASEBKGND: return 1;
+    case WM_CTLCOLOREDIT:
+        if(state->type==Surface::Spotlight){
+            HDC editDc=reinterpret_cast<HDC>(wp);SetTextColor(editDc,RGB(248,250,255));SetBkColor(editDc,RGB(52,60,74));
+            static HBRUSH searchBrush=CreateSolidBrush(RGB(52,60,74));return reinterpret_cast<LRESULT>(searchBrush);
+        }
+        break;
+    case WM_CTLCOLORBTN:
+        if(state->type==Surface::Spotlight){
+            HDC buttonDc=reinterpret_cast<HDC>(wp);SetTextColor(buttonDc,RGB(250,252,255));SetBkColor(buttonDc,RGB(71,91,122));
+            static HBRUSH buttonBrush=CreateSolidBrush(RGB(71,91,122));return reinterpret_cast<LRESULT>(buttonBrush);
+        }
+        break;
     case WM_PAINT: {
         PAINTSTRUCT ps{}; HDC dc = BeginPaint(hwnd, &ps);
         RECT rc{}; GetClientRect(hwnd, &rc);
@@ -508,9 +603,9 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case Surface::Mission: DrawMission(dc, rc); break;
         case Surface::Notifications: DrawNotifications(dc, rc); break;
         case Surface::Spotlight:
-            FillRounded(dc, RECT{0, 0, rc.right, rc.bottom}, kPanel, kLine, 23);
-            DrawTextLine(dc, L"Spotlight Search", RECT{24, 14, rc.right - 20, 48}, kInk, g_titleFont);
-            DrawTextLine(dc, L"Search an app or file path, or search the web.", RECT{24, 99, rc.right - 20, 122}, kMuted, g_smallFont);
+            FillRounded(dc,RECT{0,0,rc.right,rc.bottom},RGB(39,45,57),RGB(69,79,96),25);
+            DrawTextLine(dc,L"Search or Ask",RECT{24,13,rc.right-22,48},RGB(250,252,255),g_titleFont);
+            DrawTextLine(dc,L"Apps  •  Files  •  Web",RECT{24,103,rc.right-22,127},RGB(197,205,218),g_smallFont);
             break;
         }
         EndPaint(hwnd, &ps);
@@ -538,11 +633,11 @@ LRESULT CALLBACK SurfaceProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             OpenApp(HitDock(rc, x, y));
         } else if (state->type == Surface::MenuBar) {
             if (x < 145) ShowPanel(g_launchpad);
-            else if (x < 210) OpenFinder();
-            else if (x >= rc.right - 360 && x < rc.right - 282) ShowPanel(g_spotlight);
-            else if (x >= rc.right - 282 && x < rc.right - 200) ShowPanel(g_control);
-            else if (x >= rc.right - 200 && x < rc.right - 95) ShowPanel(g_notifications);
-            else if (x >= 300 && x < 380) ShowPanel(g_mission);
+            else if (x >= 150 && x < 195) OpenFinder();
+            else if (x >= 300 && x < 365) ShowPanel(g_mission);
+            else if (x >= rc.right - 278 && x < rc.right - 224) ShowPanel(g_spotlight);
+            else if (x >= rc.right - 218 && x < rc.right - 158) ShowPanel(g_control);
+            else if (x >= rc.right - 151 && x < rc.right - 75) ShowPanel(g_notifications);
         } else if (state->type == Surface::Widget) {
             if (y > 142) ShowPanel(g_notifications);
         } else if (state->type == Surface::ControlCenter) {
@@ -592,8 +687,11 @@ HWND CreateSurface(HINSTANCE instance, SurfaceState* state, int x, int y, int wi
         kSurfaceClass, L"VisualVerse", WS_POPUP, x, y, width, height,
         nullptr, nullptr, instance, state);
     if (!hwnd) return nullptr;
-    SetLayeredWindowAttributes(hwnd, 0, kAlpha, LWA_ALPHA);
-    HRGN region = CreateRoundRectRgn(0, 0, width + 1, height + 1, 23, 23);
+    const BYTE opacity = state->type==Surface::MenuBar ? 220 : state->type==Surface::Dock ? 232 :
+                         state->type==Surface::Widget ? 226 : 238;
+    SetLayeredWindowAttributes(hwnd,0,opacity,LWA_ALPHA);
+    HRGN region = state->type==Surface::MenuBar ? CreateRectRgn(0,0,width+1,height+1) :
+        CreateRoundRectRgn(0,0,width+1,height+1,state->type==Surface::Dock?30:23,state->type==Surface::Dock?30:23);
     if (!SetWindowRgn(hwnd, region, TRUE)) DeleteObject(region);
     if (visible) { ShowWindow(hwnd, SW_SHOWNOACTIVATE); UpdateWindow(hwnd); }
     return hwnd;
@@ -628,14 +726,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     const int sw = GetSystemMetrics(SM_CXSCREEN);
     const int sh = GetSystemMetrics(SM_CYSCREEN);
-    g_menu = CreateSurface(instance, &sMenu, 0, 6, sw, 46, true);
-    g_dock = CreateSurface(instance, &sDock, (sw - 730) / 2, sh - 136, 730, 116, true);
-    g_widget = CreateSurface(instance, &sWidget, sw - 278, 64, 260, 174, true);
-    g_control = CreateSurface(instance, &sControl, sw - 354, 58, 338, 376, false);
-    g_spotlight = CreateSurface(instance, &sSpotlight, (sw - 610) / 2, 92, 610, 138, false);
-    g_launchpad = CreateSurface(instance, &sLaunchpad, (sw - 680) / 2, (sh - 370) / 2, 680, 370, false);
-    g_mission = CreateSurface(instance, &sMission, (sw - 800) / 2, (sh - 500) / 2, 800, 500, false);
-    g_notifications = CreateSurface(instance, &sNotifications, sw - 352, 58, 336, 252, false);
+    g_menu = CreateSurface(instance,&sMenu,0,0,sw,38,true);
+    g_dock = CreateSurface(instance,&sDock,(sw-700)/2,sh-112,700,104,true);
+    g_widget = CreateSurface(instance,&sWidget,sw-294,56,276,196,true);
+    g_control = CreateSurface(instance,&sControl,sw-366,52,352,392,false);
+    g_spotlight = CreateSurface(instance,&sSpotlight,(sw-620)/2,84,620,148,false);
+    g_launchpad = CreateSurface(instance,&sLaunchpad,(sw-690)/2,(sh-380)/2,690,380,false);
+    g_mission = CreateSurface(instance,&sMission,(sw-820)/2,(sh-520)/2,820,520,false);
+    g_notifications = CreateSurface(instance,&sNotifications,sw-354,52,338,270,false);
     if (!g_menu || !g_dock || !g_widget || !g_control || !g_spotlight ||
         !g_launchpad || !g_mission || !g_notifications) return 2;
 
