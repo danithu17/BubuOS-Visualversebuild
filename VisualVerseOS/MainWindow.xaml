@@ -6,6 +6,30 @@
         Background="#101B30" Foreground="#F4F7FF"
         Loaded="Window_Loaded" KeyDown="Window_KeyDown"
         UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI">
+    <Window.Resources>
+        <DropShadowEffect x:Key="WidgetShadow" BlurRadius="32" ShadowDepth="12" Opacity="0.19" Color="#09182D"/>
+        <DropShadowEffect x:Key="PanelShadow" BlurRadius="38" ShadowDepth="16" Opacity="0.28" Color="#070F21"/>
+        <DropShadowEffect x:Key="DockShadow" BlurRadius="28" ShadowDepth="9" Opacity="0.27" Color="#080F1C"/>
+        <Style x:Key="LaunchButton" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Margin" Value="5"/>
+            <Setter Property="Padding" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Tile" Background="{TemplateBinding Background}" CornerRadius="17" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#8CFFFFFF"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid x:Name="Root">
         <Grid.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -20,7 +44,7 @@
             <RowDefinition Height="112"/>
         </Grid.RowDefinitions>
 
-        <Canvas IsHitTestVisible="False" ClipToBounds="True">
+        <Canvas Grid.Row="0" Grid.RowSpan="3" IsHitTestVisible="False" ClipToBounds="True">
             <Ellipse Width="900" Height="700" Canvas.Left="-260" Canvas.Top="-210" Opacity="0.48">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
@@ -195,29 +219,5 @@
             </Border>
         </Grid>
 
-        <Grid.Resources>
-            <DropShadowEffect x:Key="WidgetShadow" BlurRadius="32" ShadowDepth="12" Opacity="0.19" Color="#09182D"/>
-            <DropShadowEffect x:Key="PanelShadow" BlurRadius="38" ShadowDepth="16" Opacity="0.28" Color="#070F21"/>
-            <DropShadowEffect x:Key="DockShadow" BlurRadius="28" ShadowDepth="9" Opacity="0.27" Color="#080F1C"/>
-            <Style x:Key="LaunchButton" TargetType="{x:Type Button}">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="BorderThickness" Value="0"/>
-                <Setter Property="Margin" Value="5"/>
-                <Setter Property="Padding" Value="10"/>
-                <Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="{x:Type Button}">
-                            <Border x:Name="Tile" Background="{TemplateBinding Background}" CornerRadius="17" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#8CFFFFFF"/></Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-        </Grid.Resources>
     </Grid>
 </Window>
