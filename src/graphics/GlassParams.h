@@ -22,9 +22,9 @@ static_assert(alignof(GlassParams) == 16);
 static_assert(sizeof(GlassParams) == 176, "Must match the BubuOS HLSL Params cbuffer");
 
 enum class GlassLayer : int {
-    None = 0.0f, Dock = 1.0f, Menu = 2.0f, DarkWindow = 3.0f,
-    LightWindow = 4.0f, Text = 5.0f, LightButton = 6.0f,
-    DarkButton = 7.0f, DockInnerShadows = 8.0f, NameLabel = 9.0f
+    None = 0, Dock = 1, Menu = 2, DarkWindow = 3,
+    LightWindow = 4, Text = 5, LightButton = 6,
+    DarkButton = 7, DockInnerShadows = 8, NameLabel = 9
 };
 
 } // namespace visualverse::graphics
