@@ -318,7 +318,7 @@ void DrawControlCenter(HDC dc, RECT rc, int hover) {
         HBRUSH accent=CreateSolidBrush(accents[i]);HGDIOBJ ob=SelectObject(dc,accent);
         HGDIOBJ op=SelectObject(dc,GetStockObject(NULL_PEN));Ellipse(dc,x+12,y+11,x+43,y+42);
         SelectObject(dc,op);SelectObject(dc,ob);DeleteObject(accent);
-        const wchar_t mark=i==0?L"W":i==1?L"B":i==2?L"D":i==3?L"S":i==4?L"A":L"P";
+        const wchar_t* mark=i==0?L"W":i==1?L"B":i==2?L"D":i==3?L"S":i==4?L"A":L"P";
         DrawTextLine(dc,mark,RECT{x+12,y+11,x+43,y+42},RGB(255,255,255),g_smallFont,DT_CENTER|DT_VCENTER);
         DrawTextLine(dc,titles[i],RECT{x+51,y+8,x+151,y+34},kInk,g_font);
         DrawTextLine(dc,subtitles[i],RECT{x+51,y+34,x+153,y+69},kMuted,g_smallFont);
